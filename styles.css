@@ -11,7 +11,8 @@ html {
   height: 100%;
   overflow: hidden;
   background-color: transparent;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family:
+    -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
   color: rgba(255, 255, 255, 0.9);
   -webkit-app-region: drag;
   pointer-events: none;
@@ -44,6 +45,9 @@ html {
 
 /* Chat history */
 #chat-history {
+  background: rgba(10, 10, 10, 0.82);
+  color: #f0f0f0;
+  font-family: "SF Mono", monospace;
   display: flex;
   flex-direction: column;
   gap: 16px;
@@ -142,7 +146,9 @@ html {
   max-height: 200px;
   border-radius: 4px;
   cursor: pointer;
-  transition: transform 0.2s, box-shadow 0.2s;
+  transition:
+    transform 0.2s,
+    box-shadow 0.2s;
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
 }

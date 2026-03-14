@@ -155,12 +155,15 @@ function createMenuTemplate() {
 
 function createInvisibleWindow() {
   invisibleWindow = new BrowserWindow({
+    width: 900,
+    height: 400,
     frame: false,
     transparent: true,
     hasShadow: false,
     alwaysOnTop: true,
     skipTaskbar: true,
     backgroundColor: "#00000000",
+    focusable: false,
     webPreferences: {
       nodeIntegration: false,
       contextIsolation: true,
@@ -168,11 +171,18 @@ function createInvisibleWindow() {
     },
   });
 
+  invisibleWindow.setContentProtection(true);
+
   // Set window type to utility on macOS
   if (process.platform === "darwin") {
     invisibleWindow.setAlwaysOnTop(true, "utility", 1);
     // Hide window buttons but keep functionality
     invisibleWindow.setWindowButtonVisibility(false);
+  }
+
+  if (process.platform === "win32") {
+    invisibleWindow.setAlwaysOnTop(true, "screen-saver");
+    invisibleWindow.setSkipTaskbar(true);
   }
 
   // Set content protection to prevent screen capture
@@ -189,10 +199,10 @@ function createInvisibleWindow() {
     invisibleWindow.webContents.openDevTools();
   }
 
-  // Handle window visibility
-  invisibleWindow.on("show", () => {
-    invisibleWindow.showInactive();
-  });
+  // // Handle window visibility
+  // invisibleWindow.on("show", () => {
+  //   invisibleWindow.showInactive();
+  // });
 
   // Prevent the window from being closed with mouse
   invisibleWindow.on("close", (event) => {
@@ -209,6 +219,7 @@ function createInvisibleWindow() {
 
   // Show window initially
   invisibleWindow.showInactive();
+  invisibleWindow.setOpacity(0.15);
 }
 
 function createSettingsWindow() {
@@ -253,52 +264,36 @@ function createSettingsWindow() {
 
 // Register global shortcuts
 function registerShortcuts() {
-  // Screenshot shortcut (Command/Ctrl + H)
-  globalShortcut.register("CommandOrControl+H", async () => {
+  // Screenshot shortcut - Ctrl+Shift+S (matches README)
+  globalShortcut.register("CommandOrControl+Shift+S", async () => {
     try {
-      // Hide window before taking screenshot
       if (invisibleWindow && invisibleWindow.isVisible()) {
         invisibleWindow.hide();
       }
-
-      // Wait for window to hide
       await new Promise((resolve) => setTimeout(resolve, 100));
 
-      // Check permission and take screenshot
       const hasPermission = await ensureScreenRecordingPermission();
-      if (!hasPermission) {
-        console.log("Permission not granted. Skipping screenshot.");
-        return;
-      }
+      if (!hasPermission) return;
 
       const screenshotPath = await captureFullScreen(desktopCapturer, screen);
-      if (screenshotPath) {
-        console.log("Screenshot saved:", screenshotPath);
-        // Notify renderer about successful capture
-        if (invisibleWindow) {
-          invisibleWindow.webContents.send("screenshot-captured", {
-            filePath: screenshotPath,
-            timestamp: Date.now(),
-          });
-        }
+      if (screenshotPath && invisibleWindow) {
+        invisibleWindow.webContents.send("screenshot-captured", {
+          filePath: screenshotPath,
+          timestamp: Date.now(),
+        });
       }
 
-      // Show window again after a brief delay
       setTimeout(() => {
-        if (invisibleWindow) {
-          invisibleWindow.showInactive();
-        }
+        if (invisibleWindow) invisibleWindow.showInactive();
       }, 200);
     } catch (error) {
       console.error("Screenshot failed:", error);
-      if (invisibleWindow) {
-        invisibleWindow.showInactive();
-      }
+      if (invisibleWindow) invisibleWindow.showInactive();
     }
   });
 
-  // Toggle visibility shortcut (Command/Ctrl + B)
-  globalShortcut.register("CommandOrControl+B", () => {
+  // Toggle visibility - Ctrl+Shift+H (matches README)
+  globalShortcut.register("CommandOrControl+Shift+H", () => {
     if (invisibleWindow.isVisible()) {
       invisibleWindow.hide();
     } else {
@@ -306,7 +301,12 @@ function registerShortcuts() {
     }
   });
 
-  // Test response shortcut (Command/Ctrl + Shift + T)
+  // Settings - Ctrl+, (NOW works on Windows too)
+  globalShortcut.register("CommandOrControl+,", () => {
+    createSettingsWindow();
+  });
+
+  // Test response
   globalShortcut.register("CommandOrControl+Shift+T", async () => {
     if (invisibleWindow) {
       try {
@@ -319,11 +319,10 @@ function registerShortcuts() {
     }
   });
 
-  // Window movement shortcuts
+  // Window movement
   const NUDGE_AMOUNT = 50;
   const screenBounds = screen.getPrimaryDisplay().workAreaSize;
 
-  // Nudge window with arrow keys
   globalShortcut.register("CommandOrControl+Left", () => {
     if (invisibleWindow) {
       const [x, y] = invisibleWindow.getPosition();
@@ -352,11 +351,9 @@ function registerShortcuts() {
     }
   });
 
-  // Snap window to screen edges
+  // Snap to edges
   globalShortcut.register("CommandOrControl+Shift+Left", () => {
-    if (invisibleWindow) {
-      invisibleWindow.setPosition(0, 0);
-    }
+    if (invisibleWindow) invisibleWindow.setPosition(0, 0);
   });
 
   globalShortcut.register("CommandOrControl+Shift+Right", () => {
@@ -367,9 +364,7 @@ function registerShortcuts() {
   });
 
   globalShortcut.register("CommandOrControl+Shift+Up", () => {
-    if (invisibleWindow) {
-      invisibleWindow.setPosition(0, 0);
-    }
+    if (invisibleWindow) invisibleWindow.setPosition(0, 0);
   });
 
   globalShortcut.register("CommandOrControl+Shift+Down", () => {
@@ -379,40 +374,22 @@ function registerShortcuts() {
     }
   });
 
-  // Reset chat shortcut (Command/Ctrl + Shift + R)
+  // Reset chat
   globalShortcut.register("CommandOrControl+Shift+R", () => {
     if (invisibleWindow) {
       invisibleWindow.webContents.send("reset-chat");
     }
   });
 
-  // Chat scrolling shortcuts
+  // Scroll chat
   globalShortcut.register("Alt+Up", () => {
-    if (invisibleWindow) {
-      invisibleWindow.webContents.send("scroll-chat", "up");
-    }
+    if (invisibleWindow) invisibleWindow.webContents.send("scroll-chat", "up");
   });
 
   globalShortcut.register("Alt+Down", () => {
-    if (invisibleWindow) {
+    if (invisibleWindow)
       invisibleWindow.webContents.send("scroll-chat", "down");
-    }
   });
-
-  // For macOS, also register Option key combinations
-  if (process.platform === "darwin") {
-    globalShortcut.register("Option+Up", () => {
-      if (invisibleWindow) {
-        invisibleWindow.webContents.send("scroll-chat", "up");
-      }
-    });
-
-    globalShortcut.register("Option+Down", () => {
-      if (invisibleWindow) {
-        invisibleWindow.webContents.send("scroll-chat", "down");
-      }
-    });
-  }
 }
 
 // When app is ready
